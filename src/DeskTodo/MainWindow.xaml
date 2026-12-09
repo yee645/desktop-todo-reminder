@@ -1,0 +1,18 @@
+<Window x:Class="DeskTodo.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="DeskTodo" Width="360" Height="480"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        ShowInTaskbar="False" ResizeMode="CanResizeWithGrip"
+        WindowStartupLocation="Manual" Left="40" Top="40">
+    <Border CornerRadius="12" Background="#B0202428" Padding="16"
+            MouseLeftButtonDown="OnDragArea">
+        <DockPanel>
+            <TextBlock DockPanel.Dock="Top" Text="待辦事項" Foreground="White"
+                       FontSize="20" FontWeight="SemiBold" Margin="0,0,0,12" />
+            <TextBlock x:Name="VersionText" DockPanel.Dock="Bottom" Foreground="#80FFFFFF"
+                       FontSize="11" Margin="0,12,0,0" />
+            <TextBlock Text="（核心功能開發中）" Foreground="#CCFFFFFF" FontSize="14" />
+        </DockPanel>
+    </Border>
+</Window>
