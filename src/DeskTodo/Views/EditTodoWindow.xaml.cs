@@ -1,0 +1,155 @@
+using System.Globalization;
+using System.Windows;
+using System.Windows.Controls;
+using DeskTodo.Models;
+using Microsoft.Win32;
+
+namespace DeskTodo.Views;
+
+public partial class EditTodoWindow : Window
+{
+    private static EditTodoWindow? _open;
+    private readonly TodoItem? _editing;
+    private string _customSound = "";
+
+    private EditTodoWindow(TodoItem? editing)
+    {
+        InitializeComponent();
+        _editing = editing;
+        Load(editing ?? new TodoItem { Date = DateTime.Today });
+    }
+
+    /// <summary>開啟編輯視窗；item 為 null 代表新增。同時只開一個。</summary>
+    public static void Open(TodoItem? item)
+    {
+        _open?.Close();
+        _open = new EditTodoWindow(item);
+        _open.Closed += (_, _) => _open = null;
+        _open.Show();
+        _open.Activate();
+    }
+
+    private CheckBox DayBox(DayOfWeek d) => d switch
+    {
+        DayOfWeek.Sunday => Day0, DayOfWeek.Monday => Day1, DayOfWeek.Tuesday => Day2,
+        DayOfWeek.Wednesday => Day3, DayOfWeek.Thursday => Day4, DayOfWeek.Friday => Day5, _ => Day6,
+    };
+
+    private void Load(TodoItem i)
+    {
+        Title = _editing is null ? "新增待辦" : "編輯待辦";
+        TitleBox.Text = i.Title;
+        MessageBox_.Text = i.Message;
+        TimeBox.Text = i.Time.ToString(@"hh\:mm");
+        DateBox.SelectedDate = i.Date ?? DateTime.Today;
+        IntervalBox.Text = i.IntervalMinutes.ToString();
+        RepeatBox.Text = i.RepeatMinutes.ToString();
+        MaxRepeatBox.Text = i.MaxRepeats.ToString();
+        foreach (var d in Enum.GetValues<DayOfWeek>()) DayBox(d).IsChecked = i.Days.Contains(d);
+
+        (i.Kind switch
+        {
+            ScheduleKind.Once => KindOnce,
+            ScheduleKind.Weekly => KindWeekly,
+            ScheduleKind.Interval => KindInterval,
+            _ => KindDaily,
+        }).IsChecked = true;
+
+        if (i.Sound is "default" or "none")
+            SoundBox.SelectedIndex = i.Sound == "none" ? 1 : 0;
+        else
+        {
+            _customSound = i.Sound;
+            SoundPath.Text = System.IO.Path.GetFileName(i.Sound);
+            SoundBox.SelectedIndex = 2;
+        }
+        UpdateRows();
+    }
+
+    private ScheduleKind SelectedKind =>
+        KindOnce.IsChecked == true ? ScheduleKind.Once
+        : KindWeekly.IsChecked == true ? ScheduleKind.Weekly
+        : KindInterval.IsChecked == true ? ScheduleKind.Interval
+        : ScheduleKind.Daily;
+
+    private void OnKindChanged(object sender, RoutedEventArgs e) => UpdateRows();
+
+    private void UpdateRows()
+    {
+        if (TimeRow is null) return; // InitializeComponent 期間
+        var k = SelectedKind;
+        TimeRow.Visibility = k == ScheduleKind.Interval ? Visibility.Collapsed : Visibility.Visible;
+        DateRow.Visibility = k == ScheduleKind.Once ? Visibility.Visible : Visibility.Collapsed;
+        DaysRow.Visibility = k == ScheduleKind.Weekly ? Visibility.Visible : Visibility.Collapsed;
+        IntervalRow.Visibility = k == ScheduleKind.Interval ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void OnSoundChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if ((SoundBox.SelectedItem as ComboBoxItem)?.Tag as string != "custom") { SoundPath.Text = ""; return; }
+        if (!IsLoaded && _customSound != "") return; // 載入既有設定時不跳檔案選擇
+        var dlg = new OpenFileDialog { Filter = "WAV 音效檔 (*.wav)|*.wav" };
+        if (dlg.ShowDialog(this) == true)
+        {
+            _customSound = dlg.FileName;
+            SoundPath.Text = System.IO.Path.GetFileName(dlg.FileName);
+        }
+        else if (_customSound == "")
+        {
+            SoundBox.SelectedIndex = 0;
+        }
+    }
+
+    private void OnSave(object sender, RoutedEventArgs e)
+    {
+        string? error = null;
+        var kind = SelectedKind;
+
+        if (string.IsNullOrWhiteSpace(TitleBox.Text)) error = "請輸入標題。";
+
+        var time = TimeSpan.Zero;
+        if (error is null && kind != ScheduleKind.Interval &&
+            !TimeSpan.TryParseExact(TimeBox.Text.Trim(), new[] { @"h\:mm", @"hh\:mm" }, CultureInfo.InvariantCulture, out time))
+            error = "時間格式要像 10:00 或 9:30。";
+
+        var days = Enum.GetValues<DayOfWeek>().Where(d => DayBox(d).IsChecked == true).ToList();
+        if (error is null && kind == ScheduleKind.Weekly && days.Count == 0) error = "請至少勾選一天。";
+        if (error is null && kind == ScheduleKind.Once && DateBox.SelectedDate is null) error = "請選擇日期。";
+        if (error is null && kind == ScheduleKind.Once && DateBox.SelectedDate!.Value.Date + time <= DateTime.Now)
+            error = "單次提醒的時間已經過了。";
+
+        int interval = 60, repeat = 0, maxRepeat = 0;
+        if (error is null && kind == ScheduleKind.Interval && (!int.TryParse(IntervalBox.Text, out interval) || interval < 1))
+            error = "間隔分鐘數要是 1 以上的整數。";
+        if (error is null && (!int.TryParse(RepeatBox.Text, out repeat) || repeat < 0))
+            error = "再提醒間隔要是 0 以上的整數。";
+        if (error is null && (!int.TryParse(MaxRepeatBox.Text, out maxRepeat) || maxRepeat < 0))
+            error = "最多次數要是 0 以上的整數。";
+
+        if (error is not null) { ErrorText.Text = error; return; }
+
+        var store = App.Instance.Store;
+        var item = _editing ?? new TodoItem();
+        item.Title = TitleBox.Text.Trim();
+        item.Message = MessageBox_.Text;
+        item.Kind = kind;
+        item.Time = time;
+        item.Date = DateBox.SelectedDate?.Date;
+        item.Days = days;
+        item.IntervalMinutes = interval;
+        item.RepeatMinutes = repeat;
+        item.MaxRepeats = maxRepeat;
+        item.Sound = ((SoundBox.SelectedItem as ComboBoxItem)?.Tag as string) switch
+        {
+            "none" => "none",
+            "custom" when _customSound != "" => _customSound,
+            _ => "default",
+        };
+        item.Enabled = true;
+        Schedule.Reset(item, DateTime.Now);
+
+        if (_editing is null) store.Items.Add(item);
+        store.Save();
+        Close();
+    }
+}
