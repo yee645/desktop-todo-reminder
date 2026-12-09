@@ -10,7 +10,11 @@ public static class Program
     {
         // Velopack 必須最先執行：處理安裝/更新/解除安裝的掛勾，並在啟動時套用已下載的更新。
         VelopackApp.Build()
-            .OnBeforeUninstallFastCallback(_ => ToastNotificationManagerCompat.Uninstall())
+            .OnBeforeUninstallFastCallback(_ =>
+            {
+                ToastNotificationManagerCompat.Uninstall();
+                Services.AutoStart.Remove();
+            })
             .Run();
 
         // 只允許一個執行個體。

@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:c="clr-namespace:DeskTodo.Controls"
         Title="待辦事項" Width="440" SizeToContent="Height"
-        WindowStartupLocation="CenterScreen" ResizeMode="NoResize" Topmost="True">
+        WindowStartupLocation="CenterScreen" ResizeMode="NoResize" Topmost="True" Icon="/Assets/app.ico">
     <StackPanel Margin="16">
         <TextBlock Text="標題" FontWeight="SemiBold" />
         <TextBox x:Name="TitleBox" Margin="0,4,0,10" />

@@ -13,12 +13,51 @@ public partial class MainWindow : Window
 {
     private readonly App _app = App.Instance;
     private readonly DispatcherTimer _clock = new() { Interval = TimeSpan.FromSeconds(30) };
+    private readonly DispatcherTimer _savePlacement = new() { Interval = TimeSpan.FromSeconds(1) };
+    private bool _restoring;
+
+    private void RestorePlacement()
+    {
+        var s = _app.Settings.Value;
+        if (s.Left is not { } left || s.Top is not { } top) return;
+        // 螢幕配置改變時（例如拔掉外接螢幕），避免視窗跑到看不到的地方
+        if (left < SystemParameters.VirtualScreenLeft || top < SystemParameters.VirtualScreenTop ||
+            left > SystemParameters.VirtualScreenLeft + SystemParameters.VirtualScreenWidth - 80 ||
+            top > SystemParameters.VirtualScreenTop + SystemParameters.VirtualScreenHeight - 80) return;
+        _restoring = true;
+        Left = left;
+        Top = top;
+        if (s.Width is { } w) Width = w;
+        if (s.Height is { } h) Height = h;
+        _restoring = false;
+    }
+
+    private void SavePlacement()
+    {
+        if (_restoring || !IsVisible) return;
+        var s = _app.Settings.Value;
+        s.Left = Left; s.Top = Top; s.Width = ActualWidth; s.Height = ActualHeight;
+        _app.Settings.Save();
+    }
+
+    private void ApplyOpacity()
+    {
+        var a = (byte)(Math.Clamp(_app.Settings.Value.PanelOpacity, 0.2, 1) * 255);
+        PanelBorder.Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromArgb(a, 0x20, 0x24, 0x28));
+    }
 
     public MainWindow()
     {
         InitializeComponent();
         SourceInitialized += (_, _) => DesktopLayer.Attach(this);
         VersionText.Text = $"版本 {_app.Updates.CurrentVersion}";
+
+        RestorePlacement();
+        ApplyOpacity();
+        _app.Settings.Changed += ApplyOpacity;
+        _savePlacement.Tick += (_, _) => { _savePlacement.Stop(); SavePlacement(); };
+        LocationChanged += (_, _) => { _savePlacement.Stop(); _savePlacement.Start(); };
+        SizeChanged += (_, _) => { _savePlacement.Stop(); _savePlacement.Start(); };
 
         _app.Store.Changed += Refresh;
         _clock.Tick += (_, _) => Refresh();
@@ -71,6 +110,12 @@ public partial class MainWindow : Window
     }
 
     private void OnExit(object sender, RoutedEventArgs e) => Application.Current.Shutdown();
+
+    private void OnSandbag(object sender, RoutedEventArgs e) => SandbagWindow.Toggle();
+
+    private void OnSettings(object sender, RoutedEventArgs e) => SettingsWindow.Open();
+
+    private void OnHide(object sender, RoutedEventArgs e) => _app.TogglePanel();
 
     private void OnDone(object sender, RoutedEventArgs e) => _app.Complete(IdOf(sender));
 

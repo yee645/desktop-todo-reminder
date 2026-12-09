@@ -5,7 +5,7 @@ using DeskTodo.Models;
 
 namespace DeskTodo.Services;
 
-/// <summary>待辦資料存在 %LocalAppData%\DeskTodo\data.json。</summary>
+/// <summary>待辦資料存在 %AppData%\DeskTodo\data.json（和安裝目錄分開，解除安裝或更新都不會動到）。</summary>
 public sealed class TodoStore
 {
     private static readonly JsonSerializerOptions Json = new()
@@ -14,8 +14,10 @@ public sealed class TodoStore
         Converters = { new JsonStringEnumConverter() },
     };
 
-    public string FilePath { get; } = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DeskTodo", "data.json");
+    public static string DataDir { get; } = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "DeskTodo");
+
+    public string FilePath { get; } = Path.Combine(DataDir, "data.json");
 
     public List<TodoItem> Items { get; private set; } = new();
 

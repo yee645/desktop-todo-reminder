@@ -57,7 +57,7 @@
 ## 4. 非功能需求
 - 平台：Windows 10 (1809+) / Windows 11，x64。
 - 技術：C# / .NET 8 / WPF，自包含發佈（使用者不需另裝 .NET）。
-- 資料：存在本機 `%LocalAppData%\DeskTodo\data.json`，不上傳任何資料。
+- 資料：存在本機 `%AppData%\DeskTodo\data.json`，不上傳任何資料。
 - 常駐記憶體目標 < 100 MB，閒置 CPU 約 0%。
 
 ## 5. 技術要點與風險

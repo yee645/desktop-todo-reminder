@@ -65,6 +65,6 @@ jobs:
           if ("${{ steps.ver.outputs.pre }}" -eq "true") { $preArg = @("--pre") }
           dotnet tool install -g vpk --version 1.2.161
           vpk download github --repoUrl $repo --token $env:GH_TOKEN
-          vpk pack --packId DeskTodo --packVersion $version --packDir publish --mainExe DeskTodo.exe --packTitle "桌布待辦提醒器"
+          vpk pack --packId DeskTodo --packVersion $version --packDir publish --mainExe DeskTodo.exe --packTitle "桌布待辦提醒器" --icon src/DeskTodo/Assets/app.ico
           vpk upload github --repoUrl $repo --token $env:GH_TOKEN --publish @preArg `
             --releaseName "DeskTodo v$version" --tag "v$version" --targetCommitish "${{ github.sha }}"
