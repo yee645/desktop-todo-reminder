@@ -17,7 +17,20 @@ public partial class EditTodoWindow : Window
         InitializeComponent();
         _editing = editing;
         Load(editing ?? new TodoItem { Date = DateTime.Today });
+
+        Clock.Confirmed += t => { TimeBox.Text = t.ToString(@"hh\:mm"); ClockPopup.IsOpen = false; };
+        Clock.Cancelled += () => ClockPopup.IsOpen = false;
     }
+
+    private void OnOpenClock(object sender, RoutedEventArgs e)
+    {
+        Clock.Value = TryParseTime(TimeBox.Text, out var t) ? t : new TimeSpan(10, 0, 0);
+        ClockPopup.IsOpen = true;
+    }
+
+    private static bool TryParseTime(string text, out TimeSpan time) =>
+        TimeSpan.TryParseExact(text.Trim(), new[] { @"h\:mm", @"hh\:mm" }, CultureInfo.InvariantCulture, out time)
+        && time < TimeSpan.FromDays(1);
 
     /// <summary>開啟編輯視窗；item 為 null 代表新增。同時只開一個。</summary>
     public static void Open(TodoItem? item)
@@ -109,8 +122,8 @@ public partial class EditTodoWindow : Window
 
         var time = TimeSpan.Zero;
         if (error is null && kind != ScheduleKind.Interval &&
-            !TimeSpan.TryParseExact(TimeBox.Text.Trim(), new[] { @"h\:mm", @"hh\:mm" }, CultureInfo.InvariantCulture, out time))
-            error = "時間格式要像 10:00 或 9:30。";
+            !TryParseTime(TimeBox.Text, out time))
+            error = "時間格式要像 10:00 或 9:30，也可以按「選時間」用時鐘選。";
 
         var days = Enum.GetValues<DayOfWeek>().Where(d => DayBox(d).IsChecked == true).ToList();
         if (error is null && kind == ScheduleKind.Weekly && days.Count == 0) error = "請至少勾選一天。";

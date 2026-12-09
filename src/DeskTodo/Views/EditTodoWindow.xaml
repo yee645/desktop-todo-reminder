@@ -1,6 +1,7 @@
 <Window x:Class="DeskTodo.Views.EditTodoWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:c="clr-namespace:DeskTodo.Controls"
         Title="待辦事項" Width="440" SizeToContent="Height"
         WindowStartupLocation="CenterScreen" ResizeMode="NoResize" Topmost="True">
     <StackPanel Margin="16">
@@ -20,8 +21,13 @@
         </StackPanel>
 
         <StackPanel x:Name="TimeRow" Orientation="Horizontal" Margin="0,0,0,6">
-            <TextBlock Text="時間 (HH:mm)" VerticalAlignment="Center" Width="90" />
-            <TextBox x:Name="TimeBox" Width="70" Text="10:00" />
+            <TextBlock Text="時間" VerticalAlignment="Center" Width="90" />
+            <TextBox x:Name="TimeBox" Width="70" Text="10:00" VerticalContentAlignment="Center" />
+            <Button x:Name="ClockButton" Content="🕘 選時間" Margin="6,0,0,0" Padding="8,2" Click="OnOpenClock" />
+            <Popup x:Name="ClockPopup" PlacementTarget="{Binding ElementName=ClockButton}" Placement="Bottom"
+                   StaysOpen="False" AllowsTransparency="True">
+                <c:ClockPicker x:Name="Clock" Margin="6" />
+            </Popup>
         </StackPanel>
         <StackPanel x:Name="DateRow" Orientation="Horizontal" Margin="0,0,0,6">
             <TextBlock Text="日期" VerticalAlignment="Center" Width="90" />
