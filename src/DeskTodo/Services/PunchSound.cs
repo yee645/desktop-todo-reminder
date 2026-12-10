@@ -6,23 +6,38 @@ namespace DeskTodo.Services;
 /// <summary>程式產生的打擊音效（不需要額外音檔），用多個播放器輪流播，連點時聲音才不會被截斷。</summary>
 public sealed class PunchSound
 {
+    private static PunchSound? _shared;
+
+    /// <summary>整個程式共用一組播放器；關掉再開沙包不會一直多開播放器、也不會重寫正在使用的音檔。</summary>
+    public static PunchSound Shared => _shared ??= new PunchSound();
+
     private readonly MediaPlayer[] _players = new MediaPlayer[6];
     private int _next;
+    private readonly bool _ok;
 
-    public PunchSound()
+    private PunchSound()
     {
-        var path = Path.Combine(Path.GetTempPath(), "DeskTodo-punch.wav");
-        File.WriteAllBytes(path, MakeWav());
-        for (var i = 0; i < _players.Length; i++)
+        try
         {
-            _players[i] = new MediaPlayer { Volume = 0.6 };
-            _players[i].Open(new Uri(path));
+            var path = Path.Combine(Path.GetTempPath(), $"DeskTodo-punch-{Environment.ProcessId}.wav");
+            File.WriteAllBytes(path, MakeWav());
+            for (var i = 0; i < _players.Length; i++)
+            {
+                _players[i] = new MediaPlayer { Volume = 0.6 };
+                _players[i].Open(new Uri(path));
+            }
+            _ok = true;
+        }
+        catch (Exception ex)
+        {
+            Log.Error("準備沙包音效失敗（沙包仍可使用，只是沒有聲音）", ex);
         }
     }
 
     /// <param name="pitch">連擊越高，聲音越高。</param>
     public void Play(double pitch = 1.0)
     {
+        if (!_ok) return;
         var p = _players[_next];
         _next = (_next + 1) % _players.Length;
         p.SpeedRatio = Math.Clamp(pitch, 0.8, 1.8);

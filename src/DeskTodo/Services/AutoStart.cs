@@ -18,5 +18,18 @@ public static class AutoStart
             key.DeleteValue(Name, throwOnMissingValue: false);
     }
 
+    public static bool IsEnabled()
+    {
+        try
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(RunKey);
+            return key?.GetValue(Name) is not null;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
     public static void Remove() => Set(false);
 }

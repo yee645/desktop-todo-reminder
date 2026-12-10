@@ -6,6 +6,9 @@
     <StackPanel Margin="16">
         <CheckBox x:Name="AutoStartBox" Content="開機時自動啟動" Margin="0,0,0,12"
                   Checked="OnAutoStartChanged" Unchecked="OnAutoStartChanged" />
+        <CheckBox x:Name="PopupBox" Margin="0,0,0,12" Checked="OnPopupChanged" Unchecked="OnPopupChanged">
+            <TextBlock TextWrapping="Wrap" Text="提醒時間到時，同時在右下角跳出提醒卡（開勿擾模式也看得到）" />
+        </CheckBox>
 
         <TextBlock Text="待辦視窗背景濃淡" />
         <Slider x:Name="OpacitySlider" Minimum="0.2" Maximum="1" Margin="0,4,0,12"
@@ -23,6 +26,7 @@
         <TextBlock Margin="0,14,0,0" Foreground="Gray" FontSize="11" TextWrapping="Wrap">
             <Run Text="資料存放位置：" /><Run x:Name="DataPath" />
         </TextBlock>
+        <Button Content="開啟記錄檔資料夾" Padding="10,3" Margin="0,6,0,0" HorizontalAlignment="Left" Click="OnOpenLogs" />
 
         <Button Content="關閉" Width="80" HorizontalAlignment="Right" Margin="0,12,0,0" IsCancel="True" Click="OnClose" />
     </StackPanel>

@@ -20,24 +20,43 @@ public sealed class ReminderScheduler
     public void Start()
     {
         var now = DateTime.Now;
+        var changed = false;
         foreach (var item in _store.Items.Where(i => i.Enabled && i.NextFireAt is null && !i.IsAlerting))
+        {
             Schedule.Reset(item, now);
-        _store.Save();
+            changed = true;
+        }
+        if (changed) _store.Save();
         _timer.Start();
         Tick();
     }
 
     public void Tick()
     {
-        var now = DateTime.Now;
-        var due = _store.Items.Where(i => i.Enabled && i.NextFireAt <= now).ToList();
-        if (due.Count == 0) return;
-
-        foreach (var item in due)
+        try
         {
-            Schedule.OnFired(item, now);
-            Fired?.Invoke(item);
+            var now = DateTime.Now;
+            var due = _store.Items.Where(i => i.Enabled && i.NextFireAt <= now).ToList();
+            if (due.Count == 0) return;
+
+            foreach (var item in due)
+            {
+                // 一個待辦出問題（例如通知送不出去），不能影響其他待辦。
+                try
+                {
+                    Schedule.OnFired(item, now);
+                    Fired?.Invoke(item);
+                }
+                catch (Exception ex)
+                {
+                    Log.Error($"提醒「{item.Title}」時發生錯誤", ex);
+                }
+            }
+            _store.Save();
         }
-        _store.Save();
+        catch (Exception ex)
+        {
+            Log.Error("檢查提醒時發生錯誤", ex);
+        }
     }
 }

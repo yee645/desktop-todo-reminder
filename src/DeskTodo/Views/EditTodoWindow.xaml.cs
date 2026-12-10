@@ -128,8 +128,6 @@ public partial class EditTodoWindow : Window
         var days = Enum.GetValues<DayOfWeek>().Where(d => DayBox(d).IsChecked == true).ToList();
         if (error is null && kind == ScheduleKind.Weekly && days.Count == 0) error = "請至少勾選一天。";
         if (error is null && kind == ScheduleKind.Once && DateBox.SelectedDate is null) error = "請選擇日期。";
-        if (error is null && kind == ScheduleKind.Once && DateBox.SelectedDate!.Value.Date + time <= DateTime.Now)
-            error = "單次提醒的時間已經過了。";
 
         int interval = 60, repeat = 0, maxRepeat = 0;
         if (error is null && kind == ScheduleKind.Interval && (!int.TryParse(IntervalBox.Text, out interval) || interval < 1))
@@ -141,13 +139,38 @@ public partial class EditTodoWindow : Window
 
         if (error is not null) { ErrorText.Text = error; return; }
 
-        var store = App.Instance.Store;
-        var item = _editing ?? new TodoItem();
+        var app = App.Instance;
+        var store = app.Store;
+        TodoItem item;
+        if (_editing is null)
+        {
+            item = new TodoItem();
+        }
+        else if (store.Find(_editing.Id) is { } existing)
+        {
+            item = existing;
+        }
+        else
+        {
+            ErrorText.Text = "這個待辦已經被刪除了，請關閉視窗。";
+            return;
+        }
+
+        var date = DateBox.SelectedDate?.Date;
+        // 只改提醒文字、標題等內容時，不要取消正在進行的提醒。
+        var scheduleChanged = _editing is null || !item.Enabled ||
+                              !Schedule.SameSchedule(item, kind, time, date, days, interval);
+        if (scheduleChanged && kind == ScheduleKind.Once && date!.Value + time <= DateTime.Now)
+        {
+            ErrorText.Text = "單次提醒的時間已經過了。";
+            return;
+        }
+
         item.Title = TitleBox.Text.Trim();
         item.Message = MessageBox_.Text;
         item.Kind = kind;
         item.Time = time;
-        item.Date = DateBox.SelectedDate?.Date;
+        item.Date = date;
         item.Days = days;
         item.IntervalMinutes = interval;
         item.RepeatMinutes = repeat;
@@ -159,7 +182,17 @@ public partial class EditTodoWindow : Window
             _ => "default",
         };
         item.Enabled = true;
-        Schedule.Reset(item, DateTime.Now);
+
+        if (scheduleChanged || (item.NextFireAt is null && !item.IsAlerting))
+        {
+            Schedule.Reset(item, DateTime.Now);
+            app.Notifications.Remove(item.Id);
+            ReminderPopup.CloseFor(item.Id);
+        }
+        else
+        {
+            ReminderPopup.UpdateFor(item);
+        }
 
         if (_editing is null) store.Items.Add(item);
         store.Save();

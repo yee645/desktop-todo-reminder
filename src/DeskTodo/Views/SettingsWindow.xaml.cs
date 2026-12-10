@@ -25,6 +25,7 @@ public partial class SettingsWindow : Window
         InitializeComponent();
         var s = _app.Settings.Value;
         AutoStartBox.IsChecked = s.StartWithWindows;
+        PopupBox.IsChecked = s.PopupOnFire;
         OpacitySlider.Value = s.PanelOpacity;
         VersionText.Text = $"目前版本：{_app.Updates.CurrentVersion}";
         DataPath.Text = TodoStore.DataDir;
@@ -36,9 +37,27 @@ public partial class SettingsWindow : Window
     {
         if (_loading) return;
         var on = AutoStartBox.IsChecked == true;
-        _app.Settings.Value.StartWithWindows = on;
+        _app.SetAutoStart(on);
+    }
+
+    private void OnPopupChanged(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        _app.Settings.Value.PopupOnFire = PopupBox.IsChecked == true;
         _app.Settings.Save();
-        AutoStart.Set(on);
+    }
+
+    private void OnOpenLogs(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            System.IO.Directory.CreateDirectory(Log.Dir);
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Log.Dir) { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            Log.Error("開啟記錄檔資料夾失敗", ex);
+        }
     }
 
     private void OnOpacityChanged(object sender, RoutedPropertyChangedEventArgs<double> e)

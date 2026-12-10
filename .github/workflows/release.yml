@@ -12,6 +12,11 @@ on:
 permissions:
   contents: write
 
+# 同時只跑一個發佈，避免兩次推送同時改到更新清單
+concurrency:
+  group: release-${{ github.event_name == 'pull_request' && github.ref || 'publish' }}
+  cancel-in-progress: false
+
 jobs:
   build:
     runs-on: windows-latest
