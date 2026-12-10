@@ -70,6 +70,11 @@ public partial class App : Application
         Updates.UpdateReady += info => Dispatcher.Invoke(() =>
             _tray?.ShowUpdateReady(info.TargetFullRelease.Version.ToString()));
         Updates.BeforeRestart = PrepareForExit;
+        Updates.StartupUpdateReady += () => Dispatcher.InvokeAsync(() =>
+        {
+            Log.Info($"開啟時發現新版本 {Updates.Pending?.TargetFullRelease.Version}，自動更新並重新啟動");
+            Updates.ApplyNow();
+        });
 
         Scheduler.Start();
         Notifications.Ready();

@@ -32,13 +32,42 @@ public sealed class SandbagWindow : Window
     private DateTime _lastHit = DateTime.MinValue, _faceResetAt = DateTime.MinValue;
     private int _combo, _total, _best;
 
+    /// <summary>
+    /// 開／關小沙包。關掉時只是隱藏，下次打開沿用同一個視窗（也保留拳數），
+    /// 不重新建立視窗與音效，避免第二次打開出問題。
+    /// </summary>
     public static void Toggle()
     {
-        if (_instance is not null) { _instance.Close(); return; }
-        _instance = new SandbagWindow();
-        _instance.Closed += (_, _) => _instance = null;
-        _instance.Show();
-        _instance.Activate();
+        try
+        {
+            if (_instance is { IsVisible: true }) { _instance.HideBag(); return; }
+            if (_instance is null)
+            {
+                _instance = new SandbagWindow();
+                _instance.Closed += (_, _) => _instance = null;
+            }
+            _instance.Show();
+            _instance.Activate();
+        }
+        catch (Exception ex)
+        {
+            Log.Error("開關小沙包失敗", ex);
+            try { _instance?.Close(); } catch { }
+            _instance = null;
+        }
+    }
+
+    private void HideBag()
+    {
+        StopAnimating();
+        _angle = _velocity = 0;
+        _swing.Angle = 0;
+        _combo = 0;
+        _comboText.BeginAnimation(OpacityProperty, null);
+        _comboText.Opacity = 0;
+        _face.Text = "•ᴗ•";
+        _faceResetAt = DateTime.MinValue;
+        Hide();
     }
 
     private SandbagWindow()
@@ -52,7 +81,9 @@ public sealed class SandbagWindow : Window
         Topmost = true;
         ShowInTaskbar = true;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
-        KeyDown += (_, e) => { if (e.Key == Key.Escape) Close(); };
+        KeyDown += (_, e) => { if (e.Key == Key.Escape) HideBag(); };
+        // Alt+F4 之類的關閉也改成隱藏；程式結束時 WPF 會忽略取消，照常關閉。
+        Closing += (_, e) => { e.Cancel = true; HideBag(); };
 
         BuildScene();
         Content = new Border
@@ -75,7 +106,7 @@ public sealed class SandbagWindow : Window
         _canvas.Children.Add(drag);
 
         var close = new TextBlock { Text = "✕", FontSize = 16, Foreground = Brushes.White, Cursor = Cursors.Hand, Padding = new(8, 4, 8, 4) };
-        close.MouseLeftButtonDown += (_, e) => { e.Handled = true; Close(); };
+        close.MouseLeftButtonDown += (_, e) => { e.Handled = true; HideBag(); };
         Canvas.SetRight(close, 6); Canvas.SetTop(close, 4);
         _canvas.Children.Add(close);
 
