@@ -24,7 +24,7 @@ public sealed class SandbagWindow : Window
     private readonly TextBlock _face = new() { FontSize = 30, Width = BagW, TextAlignment = TextAlignment.Center, Foreground = Brushes.White };
     private readonly TextBlock _comboText = new() { FontSize = 26, FontWeight = FontWeights.Black, Foreground = Brushes.Gold };
     private readonly TextBlock _totalText = new() { FontSize = 13, Foreground = Brushes.White };
-    private readonly PunchSound _sound = new();
+    private readonly PunchSound _sound = PunchSound.Shared;
     private readonly Random _rnd = new();
 
     private double _angle, _velocity; // 角度（度）與角速度
@@ -63,8 +63,8 @@ public sealed class SandbagWindow : Window
             RenderTransform = _shake,
         };
 
-        CompositionTarget.Rendering += OnFrame;
-        Closed += (_, _) => CompositionTarget.Rendering -= OnFrame;
+        Closed += (_, _) => StopAnimating();
+        StartAnimating();
     }
 
     private void BuildScene()
@@ -139,16 +139,20 @@ public sealed class SandbagWindow : Window
     {
         e.Handled = true;
         var now = DateTime.Now;
-        _combo = (now - _lastHit).TotalSeconds < 0.7 ? _combo + 1 : 1;
+        _combo = (now - _lastHit).TotalSeconds < ComboWindow ? _combo + 1 : 1;
         _lastHit = now;
         _total++;
         _best = Math.Max(_best, _combo);
 
-        // 打左邊往右擺、打右邊往左擺，越靠邊越大力；連擊加成
+        // 打左邊往右擺、打右邊往左擺，越靠邊越大力；連擊加成。
+        // WPF 的旋轉角度正值是順時針，掛在下方的沙包會往左擺，所以「往右擺」要用負的角速度。
         var local = e.GetPosition(_bag);
-        var side = (local.X - BagW / 2) / (BagW / 2);           // -1 ~ 1
+        var side = Math.Clamp((local.X - BagW / 2) / (BagW / 2), -1, 1); // -1 ~ 1
+        // 打正中間也要有感：至少給一點力道，方向隨機。
+        if (Math.Abs(side) < 0.25) side = (side == 0 ? (_rnd.Next(2) == 0 ? -1 : 1) : Math.Sign(side)) * 0.25;
         var power = 1 + Math.Min(_combo, 20) * 0.05;
-        _velocity += -side * 260 * power + (_rnd.NextDouble() - 0.5) * 60;
+        _velocity += side * 260 * power + (_rnd.NextDouble() - 0.5) * 60;
+        StartAnimating();
 
         Squash();
         _face.Text = _combo >= 10 ? "@_@" : _combo >= 5 ? "×_×" : ">_<";
@@ -236,7 +240,25 @@ public sealed class SandbagWindow : Window
         el.BeginAnimation(OpacityProperty, fade);
     }
 
-    /// <summary>簡單的阻尼彈簧擺動。</summary>
+    private const double ComboWindow = 0.7; // 連擊間隔（秒），連擊字樣也在這時間後淡出
+    private bool _animating;
+
+    private void StartAnimating()
+    {
+        if (_animating) return;
+        _animating = true;
+        _lastFrame = TimeSpan.Zero;
+        CompositionTarget.Rendering += OnFrame;
+    }
+
+    private void StopAnimating()
+    {
+        if (!_animating) return;
+        _animating = false;
+        CompositionTarget.Rendering -= OnFrame;
+    }
+
+    /// <summary>簡單的阻尼彈簧擺動。靜止後就停止逐格計算，不再耗 CPU。</summary>
     private void OnFrame(object? sender, EventArgs e)
     {
         var t = ((RenderingEventArgs)e).RenderingTime;
@@ -255,9 +277,18 @@ public sealed class SandbagWindow : Window
             _face.Text = "•ᴗ•";
             _faceResetAt = DateTime.MinValue;
         }
-        if (_combo >= 2 && (DateTime.Now - _lastHit).TotalSeconds > 1.2 && _comboText.Opacity >= 1)
+        var comboOver = (DateTime.Now - _lastHit).TotalSeconds > ComboWindow;
+        if (_combo >= 2 && comboOver && _comboText.Opacity >= 1)
         {
             _comboText.BeginAnimation(OpacityProperty, new DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(400)));
+        }
+
+        var resting = Math.Abs(_angle) < 0.05 && Math.Abs(_velocity) < 0.5;
+        if (resting && comboOver && _faceResetAt == DateTime.MinValue)
+        {
+            _angle = _velocity = 0;
+            _swing.Angle = 0;
+            StopAnimating();
         }
     }
 }

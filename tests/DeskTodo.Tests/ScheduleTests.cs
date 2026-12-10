@@ -5,7 +5,7 @@ namespace DeskTodo.Tests;
 
 public class ScheduleTests
 {
-    private static DateTime At(int day, int h, int m) => new(2026, 12, day, h, m, 0);
+    private static DateTime At(int day, int h, int m, int sec = 0) => new(2026, 12, day, h, m, sec);
 
     private static TodoItem DailyTen(int repeat = 30, int max = 0) =>
         new() { Kind = ScheduleKind.Daily, Time = new(10, 0, 0), RepeatMinutes = repeat, MaxRepeats = max };
@@ -85,16 +85,70 @@ public class ScheduleTests
     }
 
     [Fact]
-    public void Missed_while_asleep_fires_once_then_schedules_next_regular()
+    public void Missed_while_asleep_fires_and_keeps_reminding_until_todays_time()
     {
         var item = DailyTen();
         Schedule.Reset(item, At(7, 8, 0));             // 下一次 12/7 10:00
         Schedule.OnFired(item, At(9, 8, 0));           // 兩天後開機才補提醒
         Assert.True(item.IsAlerting);
-        Assert.Equal(At(9, 10, 0), item.NextFireAt);   // 不在舊日期上重複，直接排今天 10:00
+        Assert.Equal(At(9, 8, 30), item.NextFireAt);   // 錯過的提醒今天照樣每 30 分鐘再提醒
 
-        Schedule.OnFired(item, At(9, 10, 0));          // 今天 10:00 正常提醒並可重複
+        Schedule.OnFired(item, At(9, 9, 30));
+        Assert.Equal(At(9, 10, 0), item.NextFireAt);   // 不會跨過今天 10:00 的正式提醒
+        Assert.False(item.NextIsRepeat);
+
+        Schedule.OnFired(item, At(9, 10, 0));          // 今天 10:00 是新的一輪
+        Assert.Equal(0, item.RepeatCount);
+        Assert.Equal(At(9, 10, 0), item.ActiveOccurrence);
         Assert.Equal(At(9, 10, 30), item.NextFireAt);
+    }
+
+    [Fact]
+    public void Interval_rounds_are_not_pushed_back_by_repeats()
+    {
+        var item = new TodoItem { Kind = ScheduleKind.Interval, IntervalMinutes = 60, RepeatMinutes = 30 };
+        Schedule.Reset(item, At(9, 9, 0));
+        Assert.Equal(At(9, 10, 0), item.NextFireAt);
+
+        Schedule.OnFired(item, At(9, 10, 0, 10));     // 計時器晚了 10 秒
+        Assert.Equal(At(9, 10, 30, 10), item.NextFireAt);
+        Assert.True(item.NextIsRepeat);
+
+        Schedule.OnFired(item, At(9, 10, 30, 10));
+        Assert.Equal(At(9, 11, 0), item.NextFireAt);   // 下一輪仍是 11:00 整，不漂移、不被往後推
+        Assert.False(item.NextIsRepeat);
+
+        Schedule.OnFired(item, At(9, 11, 0, 5));
+        Assert.Equal(At(9, 11, 0), item.ActiveOccurrence);
+        Assert.Equal(0, item.RepeatCount);
+    }
+
+    [Fact]
+    public void Snooze_never_skips_the_next_regular_time()
+    {
+        var item = DailyTen();
+        Schedule.Reset(item, At(8, 8, 0));
+        Schedule.OnFired(item, At(8, 10, 0));          // 昨天的提醒一直沒按完成
+        Schedule.Snooze(item, At(9, 9, 55));           // 今天 9:55 按稍後提醒
+        Assert.Equal(At(9, 10, 0), item.NextFireAt);   // 今天 10:00 的提醒不會被跳過
+        Assert.False(item.NextIsRepeat);
+
+        Schedule.OnFired(item, At(9, 10, 0));
+        Assert.Equal(At(9, 10, 0), item.ActiveOccurrence);
+        Assert.Equal(At(9, 10, 30), item.NextFireAt);  // 而且今天照常重複提醒
+    }
+
+    [Fact]
+    public void Same_schedule_detects_only_schedule_changes()
+    {
+        var item = DailyTen();
+        Assert.True(Schedule.SameSchedule(item, ScheduleKind.Daily, new(10, 0, 0), new DateTime(2030, 1, 1), new List<DayOfWeek>(), 5));
+        Assert.False(Schedule.SameSchedule(item, ScheduleKind.Daily, new(10, 30, 0), null, new List<DayOfWeek>(), 60));
+        Assert.False(Schedule.SameSchedule(item, ScheduleKind.Interval, new(10, 0, 0), null, new List<DayOfWeek>(), 60));
+
+        var weekly = new TodoItem { Kind = ScheduleKind.Weekly, Time = new(9, 0, 0), Days = { DayOfWeek.Monday, DayOfWeek.Friday } };
+        Assert.True(Schedule.SameSchedule(weekly, ScheduleKind.Weekly, new(9, 0, 0), null, new[] { DayOfWeek.Friday, DayOfWeek.Monday }, 60));
+        Assert.False(Schedule.SameSchedule(weekly, ScheduleKind.Weekly, new(9, 0, 0), null, new[] { DayOfWeek.Monday }, 60));
     }
 
     [Fact]

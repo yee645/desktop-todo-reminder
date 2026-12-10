@@ -43,6 +43,12 @@ public sealed class TrayIcon : IDisposable
         _icon.MouseDoubleClick += (_, e) => { if (e.Button == Forms.MouseButtons.Left) SandbagWindow.Toggle(); };
     }
 
+    /// <summary>滑鼠移到圖示上時顯示還有幾件提醒沒完成。</summary>
+    public void SetAlertCount(int count)
+    {
+        _icon.Text = count > 0 ? $"桌布待辦提醒器：{count} 件提醒未完成" : "桌布待辦提醒器";
+    }
+
     public void ShowUpdateReady(string version)
     {
         _update.Text = $"新版本 {version} 已下載，立即更新並重新啟動";

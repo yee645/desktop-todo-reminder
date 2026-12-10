@@ -59,11 +59,15 @@ public static class Schedule
             item.RepeatCount++;
         }
 
-        var nextRegular = NextOccurrence(item, now);
+        // 下一個正式排程以「這一輪的排程時間」為基準，重複提醒不會把它往後推，也不會累積誤差。
+        // 睡眠／關機太久導致基準時間已經過去時，才改從現在起算。
+        var nextRegular = NextOccurrence(item, item.ActiveOccurrence.Value);
+        if (nextRegular is { } r && r <= now) nextRegular = NextOccurrence(item, now);
+
         var repeatAt = now.AddMinutes(item.RepeatMinutes);
         var canRepeat = item.RepeatMinutes > 0
             && (item.MaxRepeats == 0 || item.RepeatCount < item.MaxRepeats)
-            && repeatAt.Date == item.ActiveOccurrence.Value.Date
+            && repeatAt.Date == now.Date // 重複提醒最多到當天結束
             && (nextRegular is null || repeatAt < nextRegular);
 
         item.NextFireAt = canRepeat ? repeatAt : nextRegular;
@@ -81,11 +85,35 @@ public static class Schedule
         if (item.Kind == ScheduleKind.Once) item.Enabled = false;
     }
 
-    /// <summary>稍後提醒（貪睡）。</summary>
+    /// <summary>稍後提醒（貪睡）。如果下一個正式排程比較早，就以正式排程為準，不會把它跳過。</summary>
     public static void Snooze(TodoItem item, DateTime now, int minutes = 10)
     {
         item.ActiveOccurrence ??= now;
-        item.NextFireAt = now.AddMinutes(minutes);
-        item.NextIsRepeat = true;
+        var snoozeAt = now.AddMinutes(minutes);
+        var nextRegular = NextOccurrence(item, now);
+        if (nextRegular is { } r && r <= snoozeAt)
+        {
+            item.NextFireAt = r;
+            item.NextIsRepeat = false; // 到時候開始新的一輪
+        }
+        else
+        {
+            item.NextFireAt = snoozeAt;
+            item.NextIsRepeat = true;
+        }
     }
+
+    /// <summary>
+    /// 編輯待辦時，排程相關欄位有沒有改變。沒改（例如只改了提醒文字）就不重設進行中的提醒。
+    /// </summary>
+    public static bool SameSchedule(TodoItem item, ScheduleKind kind, TimeSpan time, DateTime? date,
+        IReadOnlyCollection<DayOfWeek> days, int intervalMinutes) =>
+        item.Kind == kind && kind switch
+        {
+            ScheduleKind.Once => item.Time == time && item.Date?.Date == date?.Date,
+            ScheduleKind.Daily => item.Time == time,
+            ScheduleKind.Weekly => item.Time == time && item.Days.ToHashSet().SetEquals(days),
+            ScheduleKind.Interval => item.IntervalMinutes == intervalMinutes,
+            _ => false,
+        };
 }

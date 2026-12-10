@@ -93,8 +93,7 @@ public partial class MainWindow : Window
         if (item is null) return;
         if (MessageBox.Show($"確定刪除「{item.Title}」？", "刪除待辦", MessageBoxButton.YesNo, MessageBoxImage.Question,
                 MessageBoxResult.No, MessageBoxOptions.DefaultDesktopOnly) != MessageBoxResult.Yes) return;
-        _app.Store.Items.Remove(item);
-        _app.Store.Save();
+        _app.Delete(item.Id);
     }
 
     private void OnCopy(object sender, RoutedEventArgs e)

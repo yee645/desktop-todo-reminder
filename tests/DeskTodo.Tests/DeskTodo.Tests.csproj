@@ -11,6 +11,9 @@
     <!-- 排程邏輯是純 C#，直接連結原始碼，測試不需要 WPF。 -->
     <Compile Include="..\..\src\DeskTodo\Models\TodoItem.cs" Link="Models\TodoItem.cs" />
     <Compile Include="..\..\src\DeskTodo\Models\Schedule.cs" Link="Models\Schedule.cs" />
+    <Compile Include="..\..\src\DeskTodo\Services\Log.cs" Link="Services\Log.cs" />
+    <Compile Include="..\..\src\DeskTodo\Services\AtomicFile.cs" Link="Services\AtomicFile.cs" />
+    <Compile Include="..\..\src\DeskTodo\Services\TodoStore.cs" Link="Services\TodoStore.cs" />
   </ItemGroup>
 
   <ItemGroup>

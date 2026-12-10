@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using Velopack;
 using Velopack.Sources;
 
@@ -47,14 +46,26 @@ public sealed class UpdateService
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"Update check failed: {ex}");
+            Log.Error("檢查更新失敗", ex);
             return UpdateCheckResult.Failed;
         }
     }
 
+    /// <summary>套用更新、程式即將重新啟動前要做的收尾（存檔、收掉系統匣圖示）。</summary>
+    public Action? BeforeRestart { get; set; }
+
     /// <summary>套用已下載的更新並重新啟動。</summary>
     public void ApplyNow()
     {
-        if (Pending is not null) _manager.ApplyUpdatesAndRestart(Pending.TargetFullRelease);
+        if (Pending is null) return;
+        try
+        {
+            BeforeRestart?.Invoke();
+            _manager.ApplyUpdatesAndRestart(Pending.TargetFullRelease);
+        }
+        catch (Exception ex)
+        {
+            Log.Error("套用更新失敗", ex);
+        }
     }
 }
