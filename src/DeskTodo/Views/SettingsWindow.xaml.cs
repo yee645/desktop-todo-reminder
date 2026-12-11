@@ -82,7 +82,7 @@ public partial class SettingsWindow : Window
         {
             UpdateCheckResult.UpToDate => "已經是最新版本。",
             UpdateCheckResult.Downloaded => "",
-            _ => "檢查失敗，請確認網路連線後再試一次。",
+            _ => $"檢查失敗：{_app.Updates.LastError ?? "原因不明"}（詳細內容在記錄檔）",
         };
         if (_app.Updates.Pending is { } p) ShowPending(p.TargetFullRelease.Version.ToString());
     }

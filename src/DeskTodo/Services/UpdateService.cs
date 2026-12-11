@@ -59,12 +59,22 @@ public sealed class UpdateService
             TimeSpan.FromHours(6), TimeSpan.FromHours(6));
     }
 
+    // 開啟時的自動檢查可能正在下載（約 80 MB），這時手動按「檢查更新」要等它做完，
+    // 不能同時再跑一次（Velopack 會因為更新鎖而丟出例外，看起來就像「檢查失敗」）。
+    private readonly SemaphoreSlim _gate = new(1, 1);
+
+    /// <summary>最近一次檢查失敗的原因（給使用者看的簡短說明）。</summary>
+    public string? LastError { get; private set; }
+
     public async Task<UpdateCheckResult> CheckAsync()
     {
+        await _gate.WaitAsync();
         try
         {
+            if (Pending is not null) return UpdateCheckResult.Downloaded;
             var info = await _manager.CheckForUpdatesAsync();
-            if (info is null) return Pending is null ? UpdateCheckResult.UpToDate : UpdateCheckResult.Downloaded;
+            LastError = null;
+            if (info is null) return UpdateCheckResult.UpToDate;
             await _manager.DownloadUpdatesAsync(info);
             Pending = info;
             UpdateReady?.Invoke(info);
@@ -73,8 +83,24 @@ public sealed class UpdateService
         catch (Exception ex)
         {
             Log.Error("檢查更新失敗", ex);
+            LastError = Describe(ex);
             return UpdateCheckResult.Failed;
         }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    private static string Describe(Exception ex)
+    {
+        var text = ex.ToString();
+        if (text.Contains("rate limit", StringComparison.OrdinalIgnoreCase) || text.Contains("403") || text.Contains("429"))
+            return "GitHub 暫時限制了查詢次數（同一個網路一小時最多 60 次），請過一小時再試。";
+        if (ex is HttpRequestException || ex.InnerException is HttpRequestException ||
+            ex is TaskCanceledException || text.Contains("SocketException"))
+            return "連不上 GitHub，請確認網路連線（公司網路可能擋住 github.com）。";
+        return $"{ex.GetType().Name}: {ex.Message}";
     }
 
     /// <summary>套用更新、程式即將重新啟動前要做的收尾（存檔、收掉系統匣圖示）。</summary>
