@@ -97,7 +97,7 @@ public sealed class UpdateService
         var text = ex.ToString();
         if (text.Contains("rate limit", StringComparison.OrdinalIgnoreCase) || text.Contains("403") || text.Contains("429"))
             return "GitHub 暫時限制了查詢次數（同一個網路一小時最多 60 次），請過一小時再試。";
-        if (ex is HttpRequestException || ex.InnerException is HttpRequestException ||
+        if (ex is System.Net.Http.HttpRequestException || ex.InnerException is System.Net.Http.HttpRequestException ||
             ex is TaskCanceledException || text.Contains("SocketException"))
             return "連不上 GitHub，請確認網路連線（公司網路可能擋住 github.com）。";
         return $"{ex.GetType().Name}: {ex.Message}";
