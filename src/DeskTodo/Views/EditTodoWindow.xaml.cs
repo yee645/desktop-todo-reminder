@@ -1,6 +1,8 @@
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Shapes;
 using DeskTodo.Models;
 using Microsoft.Win32;
 
@@ -12,11 +14,15 @@ public partial class EditTodoWindow : Window
     private readonly TodoItem? _editing;
     private string _customSound = "";
 
-    private EditTodoWindow(TodoItem? editing)
+    private EditTodoWindow(TodoItem? editing, Guid? defaultGroup)
     {
         InitializeComponent();
         _editing = editing;
-        Load(editing ?? new TodoItem { Date = DateTime.Today });
+        Load(editing ?? new TodoItem { Date = DateTime.Today, GroupId = defaultGroup });
+
+        // 在「管理群組」裡新增或改名後，下拉選單跟著更新
+        App.Instance.Settings.Changed += OnSettingsChanged;
+        Closed += (_, _) => App.Instance.Settings.Changed -= OnSettingsChanged;
 
         Clock.Confirmed += t => { TimeBox.Text = t.ToString(@"hh\:mm"); ClockPopup.IsOpen = false; };
         Clock.Cancelled += () => ClockPopup.IsOpen = false;
@@ -33,13 +39,38 @@ public partial class EditTodoWindow : Window
         && time < TimeSpan.FromDays(1);
 
     /// <summary>開啟編輯視窗；item 為 null 代表新增。同時只開一個。</summary>
-    public static void Open(TodoItem? item)
+    public static void Open(TodoItem? item, Guid? defaultGroup = null)
     {
         _open?.Close();
-        _open = new EditTodoWindow(item);
+        _open = new EditTodoWindow(item, defaultGroup);
         _open.Closed += (_, _) => _open = null;
         _open.Show();
         _open.Activate();
+    }
+
+    private void OnSettingsChanged() => FillGroups(SelectedGroup);
+
+    private void OnManageGroups(object sender, RoutedEventArgs e) => GroupsWindow.Open();
+
+    private Guid? SelectedGroup => (GroupBox.SelectedItem as ComboBoxItem)?.Tag as Guid?;
+
+    private void FillGroups(Guid? select)
+    {
+        GroupBox.Items.Clear();
+        GroupBox.Items.Add(new ComboBoxItem { Content = "（不分組）", Tag = null });
+        GroupBox.SelectedIndex = 0;
+        foreach (var g in App.Instance.Settings.Value.Groups)
+        {
+            var row = new StackPanel { Orientation = Orientation.Horizontal };
+            Brush fill = Brushes.Gray;
+            try { if (TodoGroup.IsValidColor(g.Color)) fill = (Brush)new BrushConverter().ConvertFromString(g.Color)!; }
+            catch { }
+            row.Children.Add(new Ellipse { Width = 10, Height = 10, Fill = fill, Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center });
+            row.Children.Add(new TextBlock { Text = g.Name });
+            var cbi = new ComboBoxItem { Content = row, Tag = g.Id };
+            GroupBox.Items.Add(cbi);
+            if (g.Id == select) GroupBox.SelectedItem = cbi;
+        }
     }
 
     private CheckBox DayBox(DayOfWeek d) => d switch
@@ -53,6 +84,7 @@ public partial class EditTodoWindow : Window
         Title = _editing is null ? "新增待辦" : "編輯待辦";
         TitleBox.Text = i.Title;
         MessageBox_.Text = i.Message;
+        FillGroups(i.GroupId);
         TimeBox.Text = i.Time.ToString(@"hh\:mm");
         DateBox.SelectedDate = i.Date ?? DateTime.Today;
         IntervalBox.Text = i.IntervalMinutes.ToString();
@@ -168,6 +200,7 @@ public partial class EditTodoWindow : Window
 
         item.Title = TitleBox.Text.Trim();
         item.Message = MessageBox_.Text;
+        item.GroupId = SelectedGroup;
         item.Kind = kind;
         item.Time = time;
         item.Date = date;

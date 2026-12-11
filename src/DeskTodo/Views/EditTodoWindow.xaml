@@ -8,6 +8,12 @@
         <TextBlock Text="標題" FontWeight="SemiBold" />
         <TextBox x:Name="TitleBox" Margin="0,4,0,10" />
 
+        <TextBlock Text="顏色群組" FontWeight="SemiBold" />
+        <StackPanel Orientation="Horizontal" Margin="0,4,0,10">
+            <ComboBox x:Name="GroupBox" Width="200" />
+            <Button Content="管理群組…" Margin="6,0,0,0" Padding="8,2" Click="OnManageGroups" />
+        </StackPanel>
+
         <TextBlock Text="提醒文字（時間到時顯示，可一鍵複製）" FontWeight="SemiBold" />
         <TextBox x:Name="MessageBox_" Margin="0,4,0,10" Height="90" AcceptsReturn="True"
                  TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" />

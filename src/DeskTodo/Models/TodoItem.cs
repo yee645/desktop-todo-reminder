@@ -31,6 +31,8 @@ public sealed class TodoItem
     /// <summary>"default"、"none" 或 .wav 檔路徑。</summary>
     public string Sound { get; set; } = "default";
     public bool Enabled { get; set; } = true;
+    /// <summary>所屬的顏色群組，null = 不分組。</summary>
+    public Guid? GroupId { get; set; }
 
     // ---- 執行狀態 ----
     /// <summary>下一次要跳提醒的時間（可能是正式排程，也可能是重複提醒或稍後提醒）。</summary>

@@ -18,6 +18,8 @@ public sealed class AppSettings
     public bool PopupOnFire { get; set; } = true;
     /// <summary>第一次執行時套用預設的開機自動啟動。</summary>
     public bool Initialized { get; set; }
+    /// <summary>使用者自訂的顏色群組（依建立順序）。</summary>
+    public List<DeskTodo.Models.TodoGroup> Groups { get; set; } = new();
 }
 
 public sealed class SettingsStore
