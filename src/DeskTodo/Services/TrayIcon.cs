@@ -19,6 +19,7 @@ public sealed class TrayIcon : IDisposable
         _toggle = new Forms.ToolStripMenuItem("隱藏待辦視窗", null, (_, _) => Safe(app.TogglePanel));
         menu.Items.Add(_toggle);
         menu.Items.Add("新增待辦…", null, (_, _) => Safe(() => EditTodoWindow.Open(null)));
+        menu.Items.Add("顏色群組…", null, (_, _) => Safe(GroupsWindow.Open));
         menu.Items.Add("紓壓小沙包 🥊", null, (_, _) => Safe(SandbagWindow.Toggle));
         menu.Items.Add(new Forms.ToolStripSeparator());
         menu.Items.Add("設定…", null, (_, _) => Safe(SettingsWindow.Open));

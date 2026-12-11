@@ -60,21 +60,57 @@ public partial class MainWindow : Window
         SizeChanged += (_, _) => { _savePlacement.Stop(); _savePlacement.Start(); };
 
         _app.Store.Changed += Refresh;
+        _app.Settings.Changed += Refresh;
         _clock.Tick += (_, _) => Refresh();
         _clock.Start();
         Refresh();
     }
 
+    /// <summary>目前篩選的群組；null = 全部。</summary>
+    private Guid? _filter;
+
     private void Refresh()
     {
         var items = _app.Store.Items;
-        AlertList.ItemsSource = items.Where(i => i.IsAlerting).Select(TodoRow.From).ToList();
-        TodoList.ItemsSource = items
-            .OrderBy(i => i.Enabled ? 0 : 1)
-            .ThenBy(i => i.NextFireAt ?? DateTime.MaxValue)
-            .Select(TodoRow.From).ToList();
+        var groups = _app.Settings.Value.Groups;
+        if (_filter is { } f && groups.All(g => g.Id != f)) _filter = null; // 群組被刪掉了
+
+        AlertList.ItemsSource = TodoOrder.Sort(items.Where(i => i.IsAlerting))
+            .Select(i => TodoRow.From(i, groups)).ToList();
+        var shown = TodoOrder.Sort(items.Where(i => _filter is null || i.GroupId == _filter))
+            .Select(i => TodoRow.From(i, groups)).ToList();
+        TodoList.ItemsSource = shown;
         EmptyHint.Visibility = items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        FilterEmptyHint.Visibility = items.Count > 0 && shown.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        RefreshFilter(groups);
     }
+
+    private sealed record FilterChip(Guid? Id, string Name, string Color, bool HasColor, bool Selected, string Tip,
+        bool IsManage = false);
+
+    private void RefreshFilter(List<TodoGroup> groups)
+    {
+        var chips = new List<FilterChip>();
+        if (groups.Count > 0)
+        {
+            chips.Add(new(null, "全部", "#00000000", false, _filter is null, "顯示全部待辦"));
+            chips.AddRange(groups.Select(g => new FilterChip(g.Id, g.Name,
+                TodoGroup.IsValidColor(g.Color) ? g.Color : "#888888", true, _filter == g.Id, $"只顯示「{g.Name}」")));
+        }
+        chips.Add(new(null, groups.Count > 0 ? "✎ 群組" : "＋ 建立顏色群組", "#00000000", false, false,
+            "新增、改名、換顏色或刪除群組", IsManage: true));
+        GroupFilter.ItemsSource = chips;
+    }
+
+    private void OnFilterChip(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.Tag is not FilterChip chip) return;
+        if (chip.IsManage) { GroupsWindow.Open(); return; }
+        _filter = chip.Id;
+        Refresh();
+    }
+
+    private void OnGroups(object sender, RoutedEventArgs e) => GroupsWindow.Open();
 
     private static Guid IdOf(object sender) => (Guid)((FrameworkElement)sender).Tag;
 
@@ -83,7 +119,8 @@ public partial class MainWindow : Window
         if (e.ButtonState == MouseButtonState.Pressed && e.OriginalSource is not Button) DragMove();
     }
 
-    private void OnAdd(object sender, RoutedEventArgs e) => EditTodoWindow.Open(null);
+    // 正在看某個群組時，新增的待辦預設放進那個群組
+    private void OnAdd(object sender, RoutedEventArgs e) => EditTodoWindow.Open(null, _filter);
 
     private void OnEdit(object sender, RoutedEventArgs e) => EditTodoWindow.Open(_app.Store.Find(IdOf(sender)));
 

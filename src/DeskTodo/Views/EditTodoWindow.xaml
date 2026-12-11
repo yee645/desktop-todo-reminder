@@ -2,11 +2,17 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:c="clr-namespace:DeskTodo.Controls"
-        Title="待辦事項" Width="440" SizeToContent="Height"
+        Title="待辦事項" Width="470" SizeToContent="Height"
         WindowStartupLocation="CenterScreen" ResizeMode="NoResize" Topmost="True" Icon="/Assets/app.ico">
     <StackPanel Margin="16">
         <TextBlock Text="標題" FontWeight="SemiBold" />
         <TextBox x:Name="TitleBox" Margin="0,4,0,10" />
+
+        <TextBlock Text="顏色群組" FontWeight="SemiBold" />
+        <StackPanel Orientation="Horizontal" Margin="0,4,0,10">
+            <ComboBox x:Name="GroupBox" Width="200" />
+            <Button Content="管理群組…" Margin="6,0,0,0" Padding="8,2" Click="OnManageGroups" />
+        </StackPanel>
 
         <TextBlock Text="提醒文字（時間到時顯示，可一鍵複製）" FontWeight="SemiBold" />
         <TextBox x:Name="MessageBox_" Margin="0,4,0,10" Height="90" AcceptsReturn="True"
@@ -44,19 +50,28 @@
         </WrapPanel>
         <StackPanel x:Name="IntervalRow" Orientation="Horizontal" Margin="0,0,0,6">
             <TextBlock Text="每隔" VerticalAlignment="Center" Width="90" />
-            <TextBox x:Name="IntervalBox" Width="60" Text="60" />
-            <TextBlock Text=" 分鐘" VerticalAlignment="Center" />
+            <TextBox x:Name="IntervalDays" Width="36" Margin="6,0,2,0" />
+            <TextBlock Text="天" VerticalAlignment="Center" />
+            <TextBox x:Name="IntervalHours" Width="36" Margin="6,0,2,0" />
+            <TextBlock Text="時" VerticalAlignment="Center" />
+            <TextBox x:Name="IntervalMinutes" Width="36" Margin="6,0,2,0" />
+            <TextBlock Text="分" VerticalAlignment="Center" />
         </StackPanel>
 
         <TextBlock Text="沒按「待辦完成」時" FontWeight="SemiBold" Margin="0,8,0,0" />
         <StackPanel Orientation="Horizontal" Margin="0,4,0,6">
             <TextBlock Text="每隔" VerticalAlignment="Center" />
-            <TextBox x:Name="RepeatBox" Width="50" Text="30" Margin="6,0" />
-            <TextBlock Text="分鐘再提醒，最多" VerticalAlignment="Center" />
+            <TextBox x:Name="RepeatDays" Width="36" Margin="6,0,2,0" />
+            <TextBlock Text="天" VerticalAlignment="Center" />
+            <TextBox x:Name="RepeatHours" Width="36" Margin="6,0,2,0" />
+            <TextBlock Text="時" VerticalAlignment="Center" />
+            <TextBox x:Name="RepeatMinutes" Width="36" Margin="6,0,2,0" />
+            <TextBlock Text="分再提醒，最多" VerticalAlignment="Center" />
             <TextBox x:Name="MaxRepeatBox" Width="40" Text="0" Margin="6,0" />
             <TextBlock Text="次" VerticalAlignment="Center" />
         </StackPanel>
-        <TextBlock Text="（間隔 0 = 不重複；最多 0 次 = 直到當天結束）" Foreground="Gray" FontSize="11" />
+        <TextBlock Text="（間隔全填 0 = 不重複；最多 0 次 = 間隔不到一天時提醒到當天結束，一天以上時提醒到按完成為止）"
+                   Foreground="Gray" FontSize="11" TextWrapping="Wrap" />
 
         <TextBlock Text="提示音" FontWeight="SemiBold" Margin="0,10,0,0" />
         <StackPanel Orientation="Horizontal" Margin="0,4,0,0">

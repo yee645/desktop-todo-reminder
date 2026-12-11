@@ -10,7 +10,7 @@ public static class TodoDisplay
         ScheduleKind.Once => $"{i.Date:yyyy/MM/dd} {i.Time:hh\\:mm}",
         ScheduleKind.Daily => $"每天 {i.Time:hh\\:mm}",
         ScheduleKind.Weekly => $"每週{string.Join("、", i.Days.OrderBy(d => (int)d).Select(d => DayNames[(int)d]))} {i.Time:hh\\:mm}",
-        ScheduleKind.Interval => $"每 {i.IntervalMinutes} 分鐘",
+        ScheduleKind.Interval => $"每 {DayHourMinute.Text(i.IntervalMinutes)}",
         _ => "",
     };
 
@@ -27,8 +27,15 @@ public static class TodoDisplay
     }
 }
 
-public sealed record TodoRow(Guid Id, string Title, string Message, string Schedule, string Next, bool IsAlerting)
+public sealed record TodoRow(Guid Id, string Title, string Message, string Schedule, string Next, bool IsAlerting,
+    string GroupName, string GroupColor, bool HasGroup)
 {
-    public static TodoRow From(TodoItem i) =>
-        new(i.Id, i.Title, i.Message, TodoDisplay.ScheduleText(i), TodoDisplay.NextText(i), i.IsAlerting);
+    private const string NoColor = "#00000000";
+
+    public static TodoRow From(TodoItem i, IReadOnlyList<TodoGroup> groups)
+    {
+        var g = i.GroupId is { } id ? groups.FirstOrDefault(x => x.Id == id) : null;
+        return new(i.Id, i.Title, i.Message, TodoDisplay.ScheduleText(i), TodoDisplay.NextText(i), i.IsAlerting,
+            g?.Name ?? "", g is not null && TodoGroup.IsValidColor(g.Color) ? g.Color : NoColor, g is not null);
+    }
 }

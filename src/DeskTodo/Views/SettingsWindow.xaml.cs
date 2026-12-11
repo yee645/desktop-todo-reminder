@@ -75,14 +75,14 @@ public partial class SettingsWindow : Window
             return;
         }
         CheckButton.IsEnabled = false;
-        UpdateStatus.Text = "檢查中…";
+        UpdateStatus.Text = "檢查中…（有新版本時會一併下載，約需一兩分鐘）";
         var result = await _app.Updates.CheckAsync();
         CheckButton.IsEnabled = true;
         UpdateStatus.Text = result switch
         {
             UpdateCheckResult.UpToDate => "已經是最新版本。",
             UpdateCheckResult.Downloaded => "",
-            _ => "檢查失敗，請確認網路連線後再試一次。",
+            _ => $"檢查失敗：{_app.Updates.LastError ?? "原因不明"}（詳細內容在記錄檔）",
         };
         if (_app.Updates.Pending is { } p) ShowPending(p.TargetFullRelease.Version.ToString());
     }

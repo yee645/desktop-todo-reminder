@@ -1,6 +1,8 @@
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Shapes;
 using DeskTodo.Models;
 using Microsoft.Win32;
 
@@ -12,11 +14,15 @@ public partial class EditTodoWindow : Window
     private readonly TodoItem? _editing;
     private string _customSound = "";
 
-    private EditTodoWindow(TodoItem? editing)
+    private EditTodoWindow(TodoItem? editing, Guid? defaultGroup)
     {
         InitializeComponent();
         _editing = editing;
-        Load(editing ?? new TodoItem { Date = DateTime.Today });
+        Load(editing ?? new TodoItem { Date = DateTime.Today, GroupId = defaultGroup });
+
+        // 在「管理群組」裡新增或改名後，下拉選單跟著更新
+        App.Instance.Settings.Changed += OnSettingsChanged;
+        Closed += (_, _) => App.Instance.Settings.Changed -= OnSettingsChanged;
 
         Clock.Confirmed += t => { TimeBox.Text = t.ToString(@"hh\:mm"); ClockPopup.IsOpen = false; };
         Clock.Cancelled += () => ClockPopup.IsOpen = false;
@@ -33,13 +39,38 @@ public partial class EditTodoWindow : Window
         && time < TimeSpan.FromDays(1);
 
     /// <summary>開啟編輯視窗；item 為 null 代表新增。同時只開一個。</summary>
-    public static void Open(TodoItem? item)
+    public static void Open(TodoItem? item, Guid? defaultGroup = null)
     {
         _open?.Close();
-        _open = new EditTodoWindow(item);
+        _open = new EditTodoWindow(item, defaultGroup);
         _open.Closed += (_, _) => _open = null;
         _open.Show();
         _open.Activate();
+    }
+
+    private void OnSettingsChanged() => FillGroups(SelectedGroup);
+
+    private void OnManageGroups(object sender, RoutedEventArgs e) => GroupsWindow.Open();
+
+    private Guid? SelectedGroup => (GroupBox.SelectedItem as ComboBoxItem)?.Tag as Guid?;
+
+    private void FillGroups(Guid? select)
+    {
+        GroupBox.Items.Clear();
+        GroupBox.Items.Add(new ComboBoxItem { Content = "（不分組）", Tag = null });
+        GroupBox.SelectedIndex = 0;
+        foreach (var g in App.Instance.Settings.Value.Groups)
+        {
+            var row = new StackPanel { Orientation = Orientation.Horizontal };
+            Brush fill = Brushes.Gray;
+            try { if (TodoGroup.IsValidColor(g.Color)) fill = (Brush)new BrushConverter().ConvertFromString(g.Color)!; }
+            catch { }
+            row.Children.Add(new Ellipse { Width = 10, Height = 10, Fill = fill, Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center });
+            row.Children.Add(new TextBlock { Text = g.Name });
+            var cbi = new ComboBoxItem { Content = row, Tag = g.Id };
+            GroupBox.Items.Add(cbi);
+            if (g.Id == select) GroupBox.SelectedItem = cbi;
+        }
     }
 
     private CheckBox DayBox(DayOfWeek d) => d switch
@@ -53,10 +84,11 @@ public partial class EditTodoWindow : Window
         Title = _editing is null ? "新增待辦" : "編輯待辦";
         TitleBox.Text = i.Title;
         MessageBox_.Text = i.Message;
+        FillGroups(i.GroupId);
         TimeBox.Text = i.Time.ToString(@"hh\:mm");
         DateBox.SelectedDate = i.Date ?? DateTime.Today;
-        IntervalBox.Text = i.IntervalMinutes.ToString();
-        RepeatBox.Text = i.RepeatMinutes.ToString();
+        SetDuration(IntervalDays, IntervalHours, IntervalMinutes, i.IntervalMinutes);
+        SetDuration(RepeatDays, RepeatHours, RepeatMinutes, i.RepeatMinutes);
         MaxRepeatBox.Text = i.MaxRepeats.ToString();
         foreach (var d in Enum.GetValues<DayOfWeek>()) DayBox(d).IsChecked = i.Days.Contains(d);
 
@@ -77,6 +109,14 @@ public partial class EditTodoWindow : Window
             SoundBox.SelectedIndex = 2;
         }
         UpdateRows();
+    }
+
+    private static void SetDuration(TextBox days, TextBox hours, TextBox minutes, int total)
+    {
+        var (d, h, m) = DayHourMinute.Split(total);
+        days.Text = d.ToString();
+        hours.Text = h.ToString();
+        minutes.Text = m.ToString();
     }
 
     private ScheduleKind SelectedKind =>
@@ -130,10 +170,11 @@ public partial class EditTodoWindow : Window
         if (error is null && kind == ScheduleKind.Once && DateBox.SelectedDate is null) error = "請選擇日期。";
 
         int interval = 60, repeat = 0, maxRepeat = 0;
-        if (error is null && kind == ScheduleKind.Interval && (!int.TryParse(IntervalBox.Text, out interval) || interval < 1))
-            error = "間隔分鐘數要是 1 以上的整數。";
-        if (error is null && (!int.TryParse(RepeatBox.Text, out repeat) || repeat < 0))
-            error = "再提醒間隔要是 0 以上的整數。";
+        if (error is null && kind == ScheduleKind.Interval &&
+            (!DayHourMinute.TryCombine(IntervalDays.Text, IntervalHours.Text, IntervalMinutes.Text, out interval) || interval < 1))
+            error = "提醒間隔的天、時、分要填 0 以上的整數，合計至少 1 分鐘、最多 365 天。";
+        if (error is null && !DayHourMinute.TryCombine(RepeatDays.Text, RepeatHours.Text, RepeatMinutes.Text, out repeat))
+            error = "再提醒間隔的天、時、分要填 0 以上的整數，合計最多 365 天。";
         if (error is null && (!int.TryParse(MaxRepeatBox.Text, out maxRepeat) || maxRepeat < 0))
             error = "最多次數要是 0 以上的整數。";
 
@@ -168,6 +209,7 @@ public partial class EditTodoWindow : Window
 
         item.Title = TitleBox.Text.Trim();
         item.Message = MessageBox_.Text;
+        item.GroupId = SelectedGroup;
         item.Kind = kind;
         item.Time = time;
         item.Date = date;
