@@ -67,7 +67,8 @@ public static class Schedule
         var repeatAt = now.AddMinutes(item.RepeatMinutes);
         var canRepeat = item.RepeatMinutes > 0
             && (item.MaxRepeats == 0 || item.RepeatCount < item.MaxRepeats)
-            && repeatAt.Date == now.Date // 重複提醒最多到當天結束
+            // 沒設次數上限時，間隔不到一天的重複提醒只到當天結束；間隔一天以上則一直提醒到按完成
+            && (item.MaxRepeats > 0 || item.RepeatMinutes >= DayHourMinute.MinutesPerDay || repeatAt.Date == now.Date)
             && (nextRegular is null || repeatAt < nextRegular);
 
         item.NextFireAt = canRepeat ? repeatAt : nextRegular;

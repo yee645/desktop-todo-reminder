@@ -87,8 +87,8 @@ public partial class EditTodoWindow : Window
         FillGroups(i.GroupId);
         TimeBox.Text = i.Time.ToString(@"hh\:mm");
         DateBox.SelectedDate = i.Date ?? DateTime.Today;
-        IntervalBox.Text = i.IntervalMinutes.ToString();
-        RepeatBox.Text = i.RepeatMinutes.ToString();
+        SetDuration(IntervalDays, IntervalHours, IntervalMinutes, i.IntervalMinutes);
+        SetDuration(RepeatDays, RepeatHours, RepeatMinutes, i.RepeatMinutes);
         MaxRepeatBox.Text = i.MaxRepeats.ToString();
         foreach (var d in Enum.GetValues<DayOfWeek>()) DayBox(d).IsChecked = i.Days.Contains(d);
 
@@ -109,6 +109,14 @@ public partial class EditTodoWindow : Window
             SoundBox.SelectedIndex = 2;
         }
         UpdateRows();
+    }
+
+    private static void SetDuration(TextBox days, TextBox hours, TextBox minutes, int total)
+    {
+        var (d, h, m) = DayHourMinute.Split(total);
+        days.Text = d.ToString();
+        hours.Text = h.ToString();
+        minutes.Text = m.ToString();
     }
 
     private ScheduleKind SelectedKind =>
@@ -162,10 +170,11 @@ public partial class EditTodoWindow : Window
         if (error is null && kind == ScheduleKind.Once && DateBox.SelectedDate is null) error = "請選擇日期。";
 
         int interval = 60, repeat = 0, maxRepeat = 0;
-        if (error is null && kind == ScheduleKind.Interval && (!int.TryParse(IntervalBox.Text, out interval) || interval < 1))
-            error = "間隔分鐘數要是 1 以上的整數。";
-        if (error is null && (!int.TryParse(RepeatBox.Text, out repeat) || repeat < 0))
-            error = "再提醒間隔要是 0 以上的整數。";
+        if (error is null && kind == ScheduleKind.Interval &&
+            (!DayHourMinute.TryCombine(IntervalDays.Text, IntervalHours.Text, IntervalMinutes.Text, out interval) || interval < 1))
+            error = "提醒間隔的天、時、分要填 0 以上的整數，合計至少 1 分鐘、最多 365 天。";
+        if (error is null && !DayHourMinute.TryCombine(RepeatDays.Text, RepeatHours.Text, RepeatMinutes.Text, out repeat))
+            error = "再提醒間隔的天、時、分要填 0 以上的整數，合計最多 365 天。";
         if (error is null && (!int.TryParse(MaxRepeatBox.Text, out maxRepeat) || maxRepeat < 0))
             error = "最多次數要是 0 以上的整數。";
 

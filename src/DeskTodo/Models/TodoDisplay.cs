@@ -10,7 +10,7 @@ public static class TodoDisplay
         ScheduleKind.Once => $"{i.Date:yyyy/MM/dd} {i.Time:hh\\:mm}",
         ScheduleKind.Daily => $"每天 {i.Time:hh\\:mm}",
         ScheduleKind.Weekly => $"每週{string.Join("、", i.Days.OrderBy(d => (int)d).Select(d => DayNames[(int)d]))} {i.Time:hh\\:mm}",
-        ScheduleKind.Interval => $"每 {i.IntervalMinutes} 分鐘",
+        ScheduleKind.Interval => $"每 {DayHourMinute.Text(i.IntervalMinutes)}",
         _ => "",
     };
 

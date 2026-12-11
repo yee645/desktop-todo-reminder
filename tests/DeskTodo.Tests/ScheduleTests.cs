@@ -161,3 +161,46 @@ public class ScheduleTests
         Assert.Equal(At(9, 10, 12), item.NextFireAt);
     }
 }
+
+public sealed class DayHourMinuteTests
+{
+    [Theory]
+    [InlineData(0, 0, 0, 0)]
+    [InlineData(90, 0, 1, 30)]
+    [InlineData(1500, 1, 1, 0)]
+    public void Split(int total, int d, int h, int m) => Assert.Equal((d, h, m), DayHourMinute.Split(total));
+
+    [Fact]
+    public void Combine_and_text()
+    {
+        Assert.True(DayHourMinute.TryCombine("1", "2", "", out var t));
+        Assert.Equal(24 * 60 + 120, t);
+        Assert.False(DayHourMinute.TryCombine("-1", "0", "0", out _));
+        Assert.False(DayHourMinute.TryCombine("x", "0", "0", out _));
+        Assert.False(DayHourMinute.TryCombine("366", "0", "0", out _));
+        Assert.Equal("1 天 2 小時", DayHourMinute.Text(24 * 60 + 120));
+        Assert.Equal("30 分鐘", DayHourMinute.Text(30));
+    }
+
+    private static DateTime At(int day, int h, int m) => new(2026, 12, day, h, m, 0);
+
+    [Fact]
+    public void Day_long_repeat_crosses_midnight_until_completed()
+    {
+        var item = new TodoItem { Kind = ScheduleKind.Once, Date = new(2026, 12, 9), Time = new(10, 0, 0), RepeatMinutes = 24 * 60 };
+        Schedule.Reset(item, At(9, 9, 0));
+        Schedule.OnFired(item, At(9, 10, 0));
+        Assert.Equal(At(10, 10, 0), item.NextFireAt);
+        Schedule.OnFired(item, At(10, 10, 0));
+        Assert.Equal(At(11, 10, 0), item.NextFireAt);
+    }
+
+    [Fact]
+    public void Repeat_with_max_count_may_cross_midnight()
+    {
+        var item = new TodoItem { Kind = ScheduleKind.Once, Date = new(2026, 12, 9), Time = new(23, 50, 0), RepeatMinutes = 30, MaxRepeats = 2 };
+        Schedule.Reset(item, At(9, 9, 0));
+        Schedule.OnFired(item, At(9, 23, 50));
+        Assert.Equal(new DateTime(2026, 12, 10, 0, 20, 0), item.NextFireAt);
+    }
+}

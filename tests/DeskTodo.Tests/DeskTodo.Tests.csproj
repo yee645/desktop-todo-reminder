@@ -12,6 +12,7 @@
     <Compile Include="..\..\src\DeskTodo\Models\TodoItem.cs" Link="Models\TodoItem.cs" />
     <Compile Include="..\..\src\DeskTodo\Models\Schedule.cs" Link="Models\Schedule.cs" />
     <Compile Include="..\..\src\DeskTodo\Models\TodoGroup.cs" Link="Models\TodoGroup.cs" />
+    <Compile Include="..\..\src\DeskTodo\Models\DayHourMinute.cs" Link="Models\DayHourMinute.cs" />
     <Compile Include="..\..\src\DeskTodo\Models\TodoOrder.cs" Link="Models\TodoOrder.cs" />
     <Compile Include="..\..\src\DeskTodo\Services\Log.cs" Link="Services\Log.cs" />
     <Compile Include="..\..\src\DeskTodo\Services\AtomicFile.cs" Link="Services\AtomicFile.cs" />
