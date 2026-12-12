@@ -1,8 +1,11 @@
 name: Build & Release
 
+# main 有新提交      → 正式版 v0.1.<編號>，已安裝的使用者會自動更新
+# 推到 preview/** 分支 → 預覽版 v0.1.<編號>-preview（GitHub 上標為 Pre-release），給測試用
+# 推 v* 標籤          → 以標籤版本號發佈
 on:
   push:
-    branches: [main]
+    branches: [main, 'preview/**']
     tags: ['v*']
   pull_request:
 
@@ -22,22 +25,46 @@ jobs:
       - name: Build
         run: dotnet build src/DeskTodo -c Release
 
-      - name: Publish
-        if: startsWith(github.ref, 'refs/tags/v')
+      - name: Test
+        run: dotnet test tests/DeskTodo.Tests -c Release
+
+      - name: Decide version
+        id: ver
         shell: pwsh
         run: |
-          $version = "${{ github.ref_name }}".TrimStart('v')
-          dotnet publish src/DeskTodo -c Release -o publish -p:Version=$version
+          $ref = "${{ github.ref }}"
+          $run = "${{ github.run_number }}"
+          $release = "true"; $pre = "false"
+          if ($ref.StartsWith("refs/tags/v")) {
+            $version = "${{ github.ref_name }}".TrimStart('v')
+            if ($version.Contains('-')) { $pre = "true" }
+          } elseif ($ref -eq "refs/heads/main") {
+            $version = "0.1.$run"
+          } elseif ($ref.StartsWith("refs/heads/preview/")) {
+            $version = "0.1.$run-preview"; $pre = "true"
+          } else {
+            $release = "false"; $version = "0.0.0"
+          }
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "release=$release" >> $env:GITHUB_OUTPUT
+          "pre=$pre" >> $env:GITHUB_OUTPUT
+
+      - name: Publish
+        if: steps.ver.outputs.release == 'true'
+        run: dotnet publish src/DeskTodo -c Release -o publish -p:Version=${{ steps.ver.outputs.version }}
 
       - name: Pack & upload with Velopack
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: steps.ver.outputs.release == 'true'
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          $version = "${{ github.ref_name }}".TrimStart('v')
+          $version = "${{ steps.ver.outputs.version }}"
           $repo = "https://github.com/${{ github.repository }}"
+          $preArg = @()
+          if ("${{ steps.ver.outputs.pre }}" -eq "true") { $preArg = @("--pre") }
           dotnet tool install -g vpk --version 1.2.161
           vpk download github --repoUrl $repo --token $env:GH_TOKEN
-          vpk pack --packId DeskTodo --packVersion $version --packDir publish --mainExe DeskTodo.exe --packTitle "桌布待辦提醒器"
-          vpk upload github --repoUrl $repo --token $env:GH_TOKEN --publish --releaseName "DeskTodo v$version" --tag "${{ github.ref_name }}"
+          vpk pack --packId DeskTodo --packVersion $version --packDir publish --mainExe DeskTodo.exe --packTitle "桌布待辦提醒器" --icon src/DeskTodo/Assets/app.ico
+          vpk upload github --repoUrl $repo --token $env:GH_TOKEN --publish @preArg `
+            --releaseName "DeskTodo v$version" --tag "v$version" --targetCommitish "${{ github.sha }}"

@@ -10,6 +10,6 @@
 ## 開發
 - 需求：Windows、.NET 8 SDK
 - 執行：`dotnet run --project src/DeskTodo`
-- 發佈新版：推送標籤，例如 `git tag v0.1.0 && git push origin v0.1.0`，GitHub Actions 會自動打包並建立 Release。
+- 發佈：合併到 `main` 就會自動打包並發佈正式版；推到 `preview/...` 分支會發佈預覽版（Pre-release）給測試用。
 
 規格見 [docs/SPEC.md](docs/SPEC.md)。
